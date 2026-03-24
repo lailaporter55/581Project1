@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Porter Tiles</title>
+    <style>
+
+    </style>
+</head>
+
+<body>
+    <svg width="210mm" height="297mm" viewBox="0 0 210 297">
+        <rect x="0" y="0" width="210" height="297" fill="none" stroke="black" stroke-width="0.5"></rect>
+        <g transform="translate(5 8.5)"></g>
+    </svg>
+    <script>
+
+        // A4 paper dimensions in mm
+        const width = 210,
+            height = 297;
+
+        const tileSize = 12; //radius of each hexagon
+
+
+        // Calculate grid to fill the page
+        const cols = Math.floor(width / tileSize);   // 10 columns
+        const rows = Math.floor(height / tileSize);  // 14 rows
+
+        const svg = document.querySelector('svg');
+
+        const oklch = (l, c, h) => `oklch(${l} ${c} ${h})`;
+
+        const hueRange = [60, 90];
+        const lightnessRange = [.5, .8];
+        const chromaRange = [.3, .4];
+        const makeColorInRange = () => {
+            const l = Math.random() * (lightnessRange[1] - lightnessRange[0]) + lightnessRange[0];
+            const c = Math.random() * (chromaRange[1] - chromaRange[0]) + chromaRange[0];
+            const h = Math.random() * (hueRange[1] - hueRange[0]) + hueRange[0];
+
+            return oklch(l, c, h);
+        };
+
+        const colorRotation = (baseHue, numColors) => {
+            return Array.from({ length: numColors }, (_, i) => {
+                const hue = (baseHue + (i / numColors) * 120) % 360;
+                return oklch(.65, .15, hue);
+            });
+        }
+
+        const startingHue = Math.floor(Math.random() * 360);
+        const palette = colorRotation(startingHue, 4);
+
+        const rect = (x, y, w, h, color) => {
+            return `<rect x="${x}" y="${y}" width="${w}" height="${h}"
+                        fill="none" stroke="${color}" stroke-width="0.5"/>`
+        }
+
+        const hexPoints = (cx, cy, r) => {
+            return Array.from({ length: 6 }, (_, i) => {
+                const angle = (Math.PI / 180) * (60 * i);
+                return [cx + r * Math.cos(angle), cy + r * Math.sin(angle)];
+            });
+        };
+
+        //hexagon start
+        const hexPointsStart = (cx, cy, r) =>
+            hexPoints(cx, cy, r).map(([x, y]) => `${x}, ${y}`).join(' ');
+
+
+        // // Create a single Truchet tile with two arcs curving toward center
+        // const truchetTile = (size, rotation) => {
+        //   const half = size / 2;
+        //   const centerX = half;
+        //   const centerY = half;
+
+        //   const randomI = Math.floor(Math.random() * palette.length);
+        //   const color = palette[randomI];
+
+        //   const randomI2 = Math.floor(Math.random() * palette.length);
+        //   const color2 = palette[randomI];
+
+        //   return `
+        //     <g transform="rotate(${rotation} ${centerX} ${centerY})">
+        //       <path d="M 0 ${half} Q ${half} ${half} ${half} 0"
+        //             fill="none" stroke="${color}" stroke-width="3"/>
+        //       <path d="M ${half} ${size} Q ${half} ${half} ${size} ${half}"
+        //             fill="none" stroke="${color2}" stroke-width="3"/>
+        //     </g>
+        //   `.trim();
+        // };
+        const edgeMidpoints = (cx, cy, r) => {
+            const pts = hexPoints(cx, cy, r);
+            return pts.map((p, i) => {
+                const next = pts[(i + 1) % 6];
+                return [(p[0] + next[0]) / 2, (p[1] + next[1]) / 2];
+            });
+        };
+
+        const truchetHexTile = (cx, cy, r) => {
+            const mids = edgeMidpoints(cx, cy, r);
+            const patternType = Math.floor(Math.random() * 3);
+            let pairs;
+            if (patternType === 0) {
+                pairs = [[0, 1,], [2, 3], [4, 5]];
+            } else if (patternType === 1) {
+                pairs = [[1, 2], [3, 4], [5, 0]];
+            } else {
+                pairs = [[0, 3], [1, 4], [2, 5]];
+            }
+
+            return pairs.map(([a, b]) => {
+                const [x1, y1] = mids[a];
+                const [x2, y2] = mids[b];
+                const color = palette[Math.floor(Math.random() * palette.length)];
+
+                if (patternType === 2) {
+                    return `<line x1= "${x1}" y1= "${y1}" x2= "${x2}" y2= "${y2}"
+                stroke="${color}" stroke-width="2.5" />`
+                } else {
+                    const cpX = (x1 + x2) / 2 * 0.4 + cx * 0.6;
+                    const cpY = (y1 + y2) / 2 * 0.4 + cy * 0.6;
+                    return `<path d="M ${x1} ${y1} Q ${cpX} ${cpY} ${x2} ${y2}"
+                fill="none" stroke="${color}" stroke-width="2.5"/>`;
+                }
+            }).join('\n');
+        };
+
+        // Create a grid of Truchet tiles
+        // const makeTruchetGrid = (cols, rows, tileSize) => {
+        //   let gridText = '';
+
+        //   for (let row = 0; row < rows; row++) {
+        //     for (let col = 0; col < cols; col++) {
+        //       // Random rotation (0, 90, 180, or 270 degrees)
+        //       const rotation = Math.floor(Math.random() * 4) * 90;
+
+        //       const x = col * tileSize;
+        //       const y = row * tileSize;
+
+        //       gridText += `
+        //         <g transform="translate(${x} ${y})">
+        //           ${truchetTile(tileSize, rotation)}
+        //         </g>
+        //       `.trim();
+        //     }
+        //   }
+
+        //   return gridText;
+        // };
+
+        //make the hexagon version of the function 
+        const makeTruchetGrid = (cols, rows, tileSize) => {
+            const r = tileSize;
+            const colSpacing = r * 1.5;
+            const rowSpacing = r * Math.sqrt(3);
+            let gridText = '';
+
+            for (let col = 0; col < cols; col++) {
+                for (let row = 0; row < rows; row++) {
+                    const cx = col * colSpacing + r;
+                    const cy = row * rowSpacing + (col % 2 === 1 ? rowSpacing / 2 : 0) + r;
+
+                    if (cx < -r || cx > width + r || cy < -r || cy > height + r) continue;
+
+                    gridText += truchetHexTile(cx, cy, r);
+                }
+            }
+            return gridText;
+        };
+
+        // Build SVG content
+        let svgText = '';
+
+        // Add border rectangle (A4 page border)
+        svgText += rect(0, 0, width, height, 'black');
+
+        // Calculate grid dimensions and centering offset
+        const gridWidth = cols * tileSize;
+        const gridHeight = rows * tileSize;
+        const offsetX = (width - gridWidth) / 2;
+        const offsetY = (height - gridHeight) / 2;
+
+        // Add tile grid, centered on page
+        svgText += `
+      <g transform="translate(${offsetX} ${offsetY})">
+        ${makeTruchetGrid(cols, rows, tileSize)}
+      </g>
+    `.trim();
+
+        // Render to SVG
+        svg.innerHTML = svgText;
+    </script>
+</body>
+
+</html>
